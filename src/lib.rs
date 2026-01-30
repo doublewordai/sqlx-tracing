@@ -214,7 +214,27 @@ where
     DB: sqlx::Database,
 {
     inner: sqlx::pool::PoolConnection<DB>,
-    attributes: Arc<Attributes>,
+    pub(crate) attributes: Arc<Attributes>,
+}
+
+impl<DB> std::ops::Deref for PoolConnection<DB>
+where
+    DB: sqlx::Database,
+{
+    type Target = DB::Connection;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
+
+impl<DB> std::ops::DerefMut for PoolConnection<DB>
+where
+    DB: sqlx::Database,
+{
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.inner
+    }
 }
 
 /// An in-progress database transaction or savepoint, instrumented for tracing.

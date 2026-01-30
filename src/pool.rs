@@ -1,4 +1,5 @@
 use futures::{StreamExt, TryStreamExt};
+use sqlx::{Acquire, Error};
 use std::ops::Deref;
 use tracing::Instrument;
 
@@ -220,5 +221,28 @@ where
     #[inline]
     fn deref(&self) -> &Self::Target {
         &self.inner
+    }
+}
+
+impl<'a, DB> Acquire<'a> for &'a crate::Pool<DB>
+where
+    DB: sqlx::Database,
+    for<'c> &'c mut DB::Connection: sqlx::Executor<'c, Database = DB>,
+{
+    type Database = DB;
+    type Connection = crate::PoolConnection<DB>;
+
+    fn acquire(self) -> futures::future::BoxFuture<'a, Result<Self::Connection, Error>> {
+        let attributes = self.attributes.clone();
+        Box::pin(async move {
+            self.inner.acquire().await.map(|inner| crate::PoolConnection {
+                inner,
+                attributes,
+            })
+        })
+    }
+
+    fn begin(self) -> futures::future::BoxFuture<'a, Result<sqlx::Transaction<'a, DB>, Error>> {
+        sqlx::Acquire::begin(&self.inner)
     }
 }
